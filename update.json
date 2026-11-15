@@ -1,11 +1,11 @@
 {
-  "version": "1.0.6",
-  "version_code": 7,
+  "version": "1.0.7",
+  "version_code": 8,
   "urls": [
-    "https://gitee.com/frank-2312/growth_ring/releases/download/v1.0.6/app-release.apk"
+    "https://gitee.com/frank-2312/growth_ring/releases/download/v1.0.7/app-release.apk"
   ],
-  "notes": "「读一读」卡在整理画像这一步的问题修掉了：只要服务端还在传数据就不算卡住，\n已经读过的日记会留下，重试不必从头再来。\n每批读的篇数也从 6 降到 4，等得更短。",
+  "notes": "导出 PDF 报内存不足的问题修好了：日记稍长一点就会把排版卡死，现在不会了。\n排出来的版面和以前一样。",
   "min_version_code": 0,
   "published_at": "2026-11-15",
-  "sha256": "e4f7bdd5e28956e209e8ecde0210bc233332e51dd2465b119cd1ffd6b914d1db"
+  "sha256": "0581090205bc2c74d8ae3106cd75fea585c77850542935ef80c10ad8be4250f5"
 }
