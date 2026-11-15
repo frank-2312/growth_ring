@@ -139,7 +139,8 @@ class LlmClient {
         messages,
         temperature: temperature,
         maxTokens: maxTokens,
-      ).timeout(idleTimeout)) {
+        idleTimeout: idleTimeout,
+      )) {
         buffer.write(piece);
         if (clock.elapsed > totalTimeout) {
           throw LlmException(
@@ -150,8 +151,9 @@ class LlmClient {
       }
     } on TimeoutException {
       throw LlmException(
-        '模型 ${idleTimeout.inSeconds} 秒没有吐出任何内容，可能卡住了。'
-        '稍后重试，或换一个更快的模型。',
+        '模型 ${idleTimeout.inSeconds} 秒里一个字节都没返回。'
+        '要么服务卡住了，要么上下文太长（一次读太多篇）它算不过来——'
+        '先少读几篇试试，或者换一个更快的模型。',
       );
     }
 
@@ -163,10 +165,15 @@ class LlmClient {
   }
 
   /// 流式：逐段吐字，用于「知己」对话
+  ///
+  /// [idleTimeout] 是**字节级**空闲超时：只有在网络上一点数据都没收到时才算卡住。
+  /// 这一层不能省——有些兼容实现即使 stream=true 也会把整段攒着，
+  /// 只在最后一次性发出来；这时按"有没有 yield 文本"判断会误杀。
   Stream<String> stream(
     List<Map<String, String>> messages, {
     double? temperature,
     int maxTokens = 2048,
+    Duration? idleTimeout,
   }) async* {
     _ensureConfigured();
 
@@ -202,8 +209,12 @@ class LlmClient {
     var buffer = '';
     final isSse = (resp.headers['content-type'] ?? '').contains('event-stream');
 
+    // 超时挂在原始字节流上，而不是最终 yield 出来的文本上
+    Stream<List<int>> bytes = resp.stream;
+    if (idleTimeout != null) bytes = bytes.timeout(idleTimeout);
+
     await for (final chunk
-        in resp.stream.transform(utf8.decoder).transform(const LineSplitter())) {
+        in bytes.transform(utf8.decoder).transform(const LineSplitter())) {
       final line = chunk.trim();
       if (line.isEmpty) continue;
 

@@ -700,7 +700,12 @@ class _ReflectLabelState extends State<_ReflectLabel> {
     if (!widget.active) return Text(widget.idleLabel, style: _style);
 
     final stage = widget.stage.isEmpty ? '正在读…' : widget.stage;
-    return Text('$stage · ${_elapsed()}', style: _style);
+    return Text(
+      '$stage · ${_elapsed()}',
+      style: _style,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
   }
 
   String _elapsed() {

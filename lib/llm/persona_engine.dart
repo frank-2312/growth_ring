@@ -53,8 +53,9 @@ class PersonaEngine {
   final DiaryRepository diary;
   final PersonaRepository personas;
 
-  /// 单次最多读几篇。太多会一次花掉大量额度，也更容易让模型把细节糊掉。
-  static const int maxBatch = 6;
+  /// 单次最多读几篇。太多会让模型一次吞下过长的上下文
+  /// （27B 这类模型光 prefill 就要一两分钟），也更容易把细节糊掉。
+  static const int maxBatch = 4;
 
   /// 少于这个字数的日记不送模型：一句「今天累」榨不出什么，还浪费 token
   static const int minChars = 10;
@@ -105,7 +106,6 @@ class PersonaEngine {
 
     for (var i = 0; i < batch.length; i++) {
       final entry = batch[i];
-      final label = Fmt.monthDay(entry.date);
 
       // 之前读过、而且之后正文没再改的，直接复用。
       // 这是"读不完"的关键：合并失败后重试时，这 6 篇不该重读一遍，
@@ -115,11 +115,11 @@ class PersonaEngine {
       if (cached != null) {
         digests.add(cached);
         okIds.add(entry.id);
-        onProgress?.call('第 ${i + 1}/${batch.length} 篇之前读过，跳过', i, batch.length);
+        onProgress?.call('第 ${i + 1}/${batch.length} 篇已读过', i, batch.length);
         continue;
       }
 
-      onProgress?.call('正在读第 ${i + 1}/${batch.length} 篇 · $label', i, batch.length);
+      onProgress?.call('读第 ${i + 1}/${batch.length} 篇', i, batch.length);
       try {
         // 走流式：27B 这类模型非流式生成上千 token 很容易撞上硬超时，
         // 流式下只有"长时间不吐字"才算卡住
@@ -154,7 +154,7 @@ class PersonaEngine {
       );
     }
 
-    onProgress?.call('正在重新认识你（这一步最慢）', batch.length, batch.length);
+    onProgress?.call('整理画像', batch.length, batch.length);
 
     final Map<String, Object?> merged;
     try {
@@ -166,14 +166,23 @@ class PersonaEngine {
         ),
         temperature: 0.5,
         maxTokens: 4096,
-        // 画像这一步输出最长（4096 token），非流式 240 秒对 27B 模型同样不够
+        // 这一步的上下文最长（现有画像 + 这一批读解），27B 模型光把
+        // 上下文喂进去就可能要一两分钟，期间一个字节都不吐；
+        // 空闲超时必须给足，否则会被误判成"卡住"
         streaming: true,
-        idleTimeout: const Duration(seconds: 120),
-        timeout: const Duration(minutes: 8),
+        idleTimeout: const Duration(minutes: 5),
+        timeout: const Duration(minutes: 12),
       );
     } catch (e) {
-      // 读解结果已经落库，下次只需重跑合并，不必重付读解成本
-      throw ReflectException('读完了，但整理画像时出错：$e');
+      // 读解已经落库了，别把这次的努力全丢掉：
+      // 告诉用户"读到了什么"，下次点只需重跑整理，几秒就能接着试。
+      return ReflectResult(
+        persona: current,
+        insights: const [],
+        changes: ['读了 ${digests.length} 篇，但整理画像没成功：$e'],
+        digested: digests.length,
+        remaining: remaining,
+      );
     }
 
     final persona = _buildPersona(
