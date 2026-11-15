@@ -1,11 +1,11 @@
 {
-  "version": "1.0.5",
-  "version_code": 6,
+  "version": "1.0.6",
+  "version_code": 7,
   "urls": [
-    "https://gitee.com/frank-2312/growth_ring/releases/download/v1.0.5/app-release.apk"
+    "https://gitee.com/frank-2312/growth_ring/releases/download/v1.0.6/app-release.apk"
   ],
-  "notes": "「读一读」不会再一直卡着不动了：只有模型长时间不吐字才算失败。\n已经读过的日记不用重读，失败后再试只要几十秒。\n读的时候按钮上能看到读到第几篇、已经用了多久。",
+  "notes": "「读一读」卡在整理画像这一步的问题修掉了：只要服务端还在传数据就不算卡住，\n已经读过的日记会留下，重试不必从头再来。\n每批读的篇数也从 6 降到 4，等得更短。",
   "min_version_code": 0,
   "published_at": "2026-11-15",
-  "sha256": "04ee46f8da0de00c6b0e5173b2d7e396f245025abc63854e40543d722bad8553"
+  "sha256": "e4f7bdd5e28956e209e8ecde0210bc233332e51dd2465b119cd1ffd6b914d1db"
 }
