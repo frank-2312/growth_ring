@@ -2,7 +2,7 @@ name: growth_ring
 description: "年轮 · 一本会越来越懂你的日记本"
 publish_to: 'none'
 
-version: 1.0.6+7
+version: 1.0.7+8
 
 environment:
   sdk: ^3.13.7

@@ -334,14 +334,7 @@ class PdfExporter {
           ],
         ),
         pw.SizedBox(height: 8),
-        pw.Text(
-          e.content.trim(),
-          style: const pw.TextStyle(
-            fontSize: 11,
-            color: _ink,
-            lineSpacing: 5.5,
-          ),
-        ),
+        ..._flowText(e.content),
         if (options.includeEcho && (e.echo?.isNotEmpty ?? false)) ...[
           pw.SizedBox(height: 10),
           pw.Container(
@@ -349,18 +342,73 @@ class PdfExporter {
             decoration: pw.BoxDecoration(
               border: pw.Border(left: pw.BorderSide(color: _amber, width: 1.6)),
             ),
-            child: pw.Text(
-              e.echo!,
-              style: const pw.TextStyle(
-                fontSize: 9.5,
-                color: _inkSoft,
-                lineSpacing: 4,
-              ),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                for (final piece in _splitLong(e.echo!.trim()))
+                  pw.Text(
+                    piece,
+                    style: const pw.TextStyle(
+                      fontSize: 9.5,
+                      color: _inkSoft,
+                      lineSpacing: 4,
+                    ),
+                  ),
+              ],
             ),
           ),
         ],
       ],
     );
+  }
+
+  /// 正文要切成小段再排，不能让一整篇塞进一个 Text 里。
+  ///
+  /// pdf 的 MultiPage 只有 Flex/Column 能跨页，单独的 Text 一超高就永远排
+  /// 不完：Flex.hasMoreWidgets 恒返回 true，分页器每轮都开一张新页却推进不了
+  /// 一行，直到内存耗尽（debug 下先被 "more than 20 pages" 的 assert 拦住）。
+  /// 段落本身通常远矮于一页，所以按段落切、超长段落再按标点硬切，就能保证
+  /// 每轮至少吃掉一段。
+  static const int _maxChunkChars = 320;
+
+  static List<pw.Widget> _flowText(String raw) {
+    final widgets = <pw.Widget>[];
+    final paragraphs = raw
+        .split(RegExp(r'\r?\n[ \t]*\r?\n'))
+        .map((p) => p.trim())
+        .where((p) => p.isNotEmpty);
+
+    for (final paragraph in paragraphs) {
+      var first = true;
+      for (final piece in _splitLong(paragraph)) {
+        // 段与段之间留一个空行的量（实测约 24pt），段内被切断的片则紧贴着排，
+        // 这样拆段之后的观感和以前整篇一个 Text 时一致
+        if (first && widgets.isNotEmpty) widgets.add(pw.SizedBox(height: 24));
+        widgets.add(pw.Text(piece, style: _bodyStyle));
+        first = false;
+      }
+    }
+    return widgets;
+  }
+
+  static const pw.TextStyle _bodyStyle =
+      pw.TextStyle(fontSize: 11, color: _ink, lineSpacing: 5.5);
+
+  /// 超长段落按标点断开；找不到标点就按字数硬切
+  static List<String> _splitLong(String text) {
+    if (text.length <= _maxChunkChars) return [text];
+    final pieces = <String>[];
+    var rest = text;
+    while (rest.length > _maxChunkChars) {
+      final window = rest.substring(0, _maxChunkChars);
+      var cut = _maxChunkChars;
+      final marks = RegExp(r'[。！？!?；;…\n]').allMatches(window);
+      if (marks.isNotEmpty) cut = marks.last.end;
+      pieces.add(rest.substring(0, cut));
+      rest = rest.substring(cut).trimLeft();
+    }
+    if (rest.isNotEmpty) pieces.add(rest);
+    return pieces;
   }
 
   // --- 画像 ---------------------------------------------------------------

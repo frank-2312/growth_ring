@@ -156,4 +156,61 @@ void main() {
     );
     expect(bytes.length, greaterThan(1000));
   });
+
+  // --- 回归：单篇一超过一页，分页器就卡死 -------------------------------
+  //
+  // pdf 的 MultiPage 只有 Flex/Column 能跨页，且 Flex.hasMoreWidgets 恒为
+  // true。正文整篇塞进一个 Text 时，只要它比一页高，分页器就永远推进不了，
+  // debug 下被 "more than 20 pages" 拦住，release 下会一直开新页直到 OOM。
+  // 线上 1.0.6 的「生成失败：out of memory」就是这么来的。
+
+  String longBody(int chars) {
+    const sentence = '今天醒得早，天还没亮，窗外的雨下了一整夜，楼下的水管声一直响。'
+        '我坐在桌前把昨天没写完的邮件补完了，写完发现自己其实并不想发出去，只是想把它写出来。';
+    final buf = StringBuffer();
+    while (buf.length < chars) {
+      buf.write(sentence);
+    }
+    return buf.toString().substring(0, chars);
+  }
+
+  DiaryEntry bulk(int i, String content) => DiaryEntry(
+        id: 'b$i',
+        dateKey: '2026-09-${(i + 1).toString().padLeft(2, '0')}',
+        createdAt: DateTime(2026, 9, 1 + i, 22),
+        updatedAt: DateTime(2026, 9, 1 + i, 22),
+        content: content,
+        mood: '平静',
+        energy: 3,
+        echo: '这一篇我读完了。',
+      );
+
+  test('九篇五百字的日记能排完（单篇高于可用页高）', () async {
+    final bytes = await PdfExporter.build(
+      entries: [for (var i = 0; i < 9; i++) bulk(i, longBody(520 + i * 7))],
+      persona: Persona.empty(),
+      insights: const [],
+      nickname: '小满',
+      options: const ExportOptions(
+        includePersona: false,
+        includeInsights: false,
+      ),
+    );
+    expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+    expect(bytes.length, greaterThan(20000));
+  });
+
+  test('一整段三千字、没有任何换行也能排完', () async {
+    final bytes = await PdfExporter.build(
+      entries: [bulk(0, longBody(3000))],
+      persona: Persona.empty(),
+      insights: const [],
+      nickname: '',
+      options: const ExportOptions(
+        includePersona: false,
+        includeInsights: false,
+      ),
+    );
+    expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+  });
 }
