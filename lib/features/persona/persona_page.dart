@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -219,11 +221,11 @@ class _PersonaPageState extends State<PersonaPage> {
                                           strokeWidth: 1.6),
                                     )
                                   : const Icon(Icons.auto_awesome, size: 16),
-                              label: Text(state.reflecting
-                                  ? (state.reflectStage.isEmpty
-                                      ? '正在读…'
-                                      : state.reflectStage)
-                                  : '读一读'),
+                              label: _ReflectLabel(
+                                active: state.reflecting,
+                                stage: state.reflectStage,
+                                idleLabel: '读一读',
+                              ),
                             )
                           : null,
                     ),
@@ -613,13 +615,12 @@ class _ActionRow extends StatelessWidget {
                     child: CircularProgressIndicator(strokeWidth: 1.6),
                   )
                 : const Icon(Icons.auto_awesome, size: 15),
-            label: Text(
-              state.reflecting
-                  ? (state.reflectStage.isEmpty ? '正在读…' : state.reflectStage)
-                  : (state.pendingCount > 0
-                      ? '读一读（${state.pendingCount} 篇新）'
-                      : '再读一遍'),
-              style: const TextStyle(fontSize: 12.5),
+            label: _ReflectLabel(
+              active: state.reflecting,
+              stage: state.reflectStage,
+              idleLabel: state.pendingCount > 0
+                  ? '读一读（${state.pendingCount} 篇新）'
+                  : '再读一遍',
             ),
           ),
         ),
@@ -634,6 +635,78 @@ class _ActionRow extends StatelessWidget {
         ),
       ],
     );
+  }
+}
+
+/// 「读一读」的按钮文案。进行中时每秒刷一次已用时间——
+/// 慢模型下这一步可能要几分钟，只转圈会让人以为它死了。
+class _ReflectLabel extends StatefulWidget {
+  const _ReflectLabel({
+    required this.active,
+    required this.stage,
+    required this.idleLabel,
+  });
+
+  final bool active;
+  final String stage;
+  final String idleLabel;
+
+  @override
+  State<_ReflectLabel> createState() => _ReflectLabelState();
+}
+
+class _ReflectLabelState extends State<_ReflectLabel> {
+  Timer? _ticker;
+  final _clock = Stopwatch();
+
+  static const _style = TextStyle(fontSize: 12.5);
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.active) _startClock();
+  }
+
+  @override
+  void didUpdateWidget(covariant _ReflectLabel old) {
+    super.didUpdateWidget(old);
+    if (widget.active && !old.active) {
+      _startClock();
+    } else if (!widget.active && old.active) {
+      _ticker?.cancel();
+      _ticker = null;
+      _clock.stop();
+    }
+  }
+
+  void _startClock() {
+    _clock
+      ..reset()
+      ..start();
+    _ticker?.cancel();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.active) return Text(widget.idleLabel, style: _style);
+
+    final stage = widget.stage.isEmpty ? '正在读…' : widget.stage;
+    return Text('$stage · ${_elapsed()}', style: _style);
+  }
+
+  String _elapsed() {
+    final s = _clock.elapsed.inSeconds;
+    if (s < 60) return '$s 秒';
+    return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
   }
 }
 

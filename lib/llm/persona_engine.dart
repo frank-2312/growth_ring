@@ -101,16 +101,35 @@ class PersonaEngine {
     final digests = <EntryDigest>[];
     final okIds = <String>[];
     Object? lastError;
+    var failedInARow = 0;
 
     for (var i = 0; i < batch.length; i++) {
       final entry = batch[i];
-      onProgress?.call('正在读 ${Fmt.monthDay(entry.date)}', i, batch.length);
+      final label = Fmt.monthDay(entry.date);
+
+      // 之前读过、而且之后正文没再改的，直接复用。
+      // 这是"读不完"的关键：合并失败后重试时，这 6 篇不该重读一遍，
+      // 否则每点一次都要重新烧 3 分钟，还永远卡在同一步。
+      final cached =
+          await diary.digestFor(entry.dateKey, notOlderThan: entry.updatedAt);
+      if (cached != null) {
+        digests.add(cached);
+        okIds.add(entry.id);
+        onProgress?.call('第 ${i + 1}/${batch.length} 篇之前读过，跳过', i, batch.length);
+        continue;
+      }
+
+      onProgress?.call('正在读第 ${i + 1}/${batch.length} 篇 · $label', i, batch.length);
       try {
+        // 走流式：27B 这类模型非流式生成上千 token 很容易撞上硬超时，
+        // 流式下只有"长时间不吐字"才算卡住
         final json = await client.completeJson(
           Prompts.digest(entry),
           temperature: 0.2,
-          maxTokens: 1200,
-          timeout: const Duration(seconds: 120),
+          maxTokens: 1600,
+          streaming: true,
+          idleTimeout: const Duration(seconds: 90),
+          timeout: const Duration(minutes: 6),
         );
         final digest = EntryDigest.fromJson({
           ...json,
@@ -119,8 +138,13 @@ class PersonaEngine {
         await diary.saveDigest(digest);
         digests.add(digest);
         okIds.add(entry.id);
+        failedInARow = 0;
       } catch (e) {
         lastError = e;
+        failedInARow++;
+        // 连着两篇都失败，多半是模型或网络整体不行了，
+        // 没必要把剩下几篇也一篇篇耗到超时
+        if (failedInARow >= 2) break;
       }
     }
 
@@ -130,7 +154,7 @@ class PersonaEngine {
       );
     }
 
-    onProgress?.call('正在重新认识你', batch.length, batch.length);
+    onProgress?.call('正在重新认识你（这一步最慢）', batch.length, batch.length);
 
     final Map<String, Object?> merged;
     try {
@@ -142,7 +166,10 @@ class PersonaEngine {
         ),
         temperature: 0.5,
         maxTokens: 4096,
-        timeout: const Duration(seconds: 240),
+        // 画像这一步输出最长（4096 token），非流式 240 秒对 27B 模型同样不够
+        streaming: true,
+        idleTimeout: const Duration(seconds: 120),
+        timeout: const Duration(minutes: 8),
       );
     } catch (e) {
       // 读解结果已经落库，下次只需重跑合并，不必重付读解成本
@@ -204,7 +231,7 @@ class PersonaEngine {
     if (digests.isEmpty) {
       throw ReflectException('还没有足够的内容可以回望，先写上几天。');
     }
-    return client.complete(
+    return client.completeByStream(
       Prompts.retrospective(
         persona: persona,
         digests: digests,
@@ -212,7 +239,8 @@ class PersonaEngine {
       ),
       temperature: 0.7,
       maxTokens: 900,
-      timeout: const Duration(seconds: 150),
+      idleTimeout: const Duration(seconds: 90),
+      totalTimeout: const Duration(minutes: 5),
     );
   }
 

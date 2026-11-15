@@ -81,24 +81,85 @@ class LlmClient {
   }
 
   /// 要求模型返回 JSON，并容忍它偷偷加了 ```json 包裹
+  ///
+  /// [streaming] 给慢模型用：非流式必须等整段生成完才返回，27B 这类模型
+  /// 吐上千 token 很容易撞上硬超时；流式一边收一边判断，超时从
+  /// 「总共 120 秒」变成「90 秒没吐字才算卡住」。
   Future<Map<String, Object?>> completeJson(
     List<Map<String, String>> messages, {
     double? temperature,
     int maxTokens = 4096,
     Duration timeout = const Duration(seconds: 180),
+    bool streaming = false,
+    Duration idleTimeout = const Duration(seconds: 90),
   }) async {
-    final raw = await complete(
-      messages,
-      temperature: temperature ?? 0.3,
-      maxTokens: maxTokens,
-      timeout: timeout,
-      jsonMode: true,
-    );
+    final temp = temperature ?? 0.3;
+    final raw = streaming
+        ? await completeByStream(
+            messages,
+            temperature: temp,
+            maxTokens: maxTokens,
+            idleTimeout: idleTimeout,
+            totalTimeout: timeout,
+          )
+        : await complete(
+            messages,
+            temperature: temp,
+            maxTokens: maxTokens,
+            timeout: timeout,
+            // 流式下不开 jsonMode：部分兼容实现不接受 stream 与
+            // response_format 同时出现，而 prompt 本身已经要求纯 JSON
+            jsonMode: true,
+          );
     final map = tryParseJsonObject(raw);
     if (map == null) {
       throw LlmException('模型没有返回可解析的 JSON。可以重试一次；若反复出现，换一个指令遵循更好的模型。');
     }
     return map;
+  }
+
+  /// 流式收完整段回复，供体积大、生成慢的请求（如逐篇读解）使用。
+  ///
+  /// 和 [complete] 的区别只有两点：超时是**空闲**超时，只要模型还在吐字就一直等；
+  /// 另有一个总时长兜底，防止它慢慢悠悠输出到天荒地老。
+  Future<String> completeByStream(
+    List<Map<String, String>> messages, {
+    double? temperature,
+    int maxTokens = 2048,
+    Duration idleTimeout = const Duration(seconds: 90),
+    Duration totalTimeout = const Duration(minutes: 8),
+  }) async {
+    _ensureConfigured();
+
+    final clock = Stopwatch()..start();
+    final buffer = StringBuffer();
+
+    try {
+      await for (final piece in stream(
+        messages,
+        temperature: temperature,
+        maxTokens: maxTokens,
+      ).timeout(idleTimeout)) {
+        buffer.write(piece);
+        if (clock.elapsed > totalTimeout) {
+          throw LlmException(
+            '模型生成超过 ${totalTimeout.inMinutes} 分钟还没结束，先停下了。'
+            '可以让每次读的篇数少一点，或换一个更快的模型。',
+          );
+        }
+      }
+    } on TimeoutException {
+      throw LlmException(
+        '模型 ${idleTimeout.inSeconds} 秒没有吐出任何内容，可能卡住了。'
+        '稍后重试，或换一个更快的模型。',
+      );
+    }
+
+    final text = buffer.toString().trim();
+    if (text.isEmpty) {
+      throw LlmException('模型返回了空内容，可能是触发了内容过滤，换个说法再试。');
+    }
+    return text;
   }
 
   /// 流式：逐段吐字，用于「知己」对话
@@ -123,7 +184,11 @@ class LlmClient {
 
     http.StreamedResponse resp;
     try {
-      resp = await _client.send(request);
+      // 只等"响应头回来"，不等正文：正文由调用方按需设空闲超时。
+      // 少了这一层，服务端连头都不给时会一直挂着，看起来像卡死。
+      resp = await _client.send(request).timeout(const Duration(seconds: 30));
+    } on TimeoutException {
+      throw LlmException('模型 30 秒没有开始响应，可能服务不可达，或者请求在排队。');
     } catch (e) {
       throw LlmException('连不上模型服务：${_humanizeNetworkError(e)}');
     }

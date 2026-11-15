@@ -96,10 +96,22 @@ class DiaryRepository {
     );
   }
 
-  Future<EntryDigest?> digestFor(String dateKey) async {
+  /// 读取某天已缓存的结构化读解。
+  ///
+  /// [notOlderThan] 给了就只认这个时刻之后写入的那份：日记正文改过之后
+  /// （`updated_at` 会往前走），旧读解就不再作数，得重新读一遍。
+  Future<EntryDigest?> digestFor(String dateKey, {DateTime? notOlderThan}) async {
     final db = await _d;
-    final rows = await db.query('digests',
-        where: 'date_key = ?', whereArgs: [dateKey], limit: 1);
+    final rows = await db.query(
+      'digests',
+      where: notOlderThan == null
+          ? 'date_key = ?'
+          : 'date_key = ? AND created_at >= ?',
+      whereArgs: notOlderThan == null
+          ? [dateKey]
+          : [dateKey, notOlderThan.millisecondsSinceEpoch],
+      limit: 1,
+    );
     if (rows.isEmpty) return null;
     try {
       final decoded = jsonDecode(rows.first['payload'] as String);

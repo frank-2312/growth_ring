@@ -88,6 +88,78 @@ void main() {
     client.dispose();
   });
 
+  /// 把若干段文本包成 SSE 流，模拟模型边说边吐字
+  MockClient streamingClient(List<String> pieces, {bool done = true}) {
+    return MockClient.streaming((request, bodyStream) async {
+      lastBody =
+          jsonDecode(await bodyStream.bytesToString()) as Map<String, Object?>;
+      final sse = StringBuffer();
+      for (final p in pieces) {
+        sse.write('data: ${jsonEncode({
+              'choices': [
+                {
+                  'delta': {'content': p}
+                }
+              ]
+            })}\n\n');
+      }
+      if (done) sse.write('data: [DONE]\n\n');
+      return http.StreamedResponse(
+        Stream.fromIterable([utf8.encode(sse.toString())]),
+        200,
+        headers: {'content-type': 'text/event-stream'},
+      );
+    });
+  }
+
+  test('流式收全文：慢模型走这条路，不会再撞 120 秒硬超时', () async {
+    final client = LlmClient(
+      const LlmConfig(
+        baseUrl: 'https://api.test/v1',
+        apiKey: 'sk-test',
+        model: 'qwen3.8-27b',
+      ),
+      client: streamingClient(['{"mood"', ':"发闷"', ',"events":[]}']),
+    );
+
+    final text = await client.completeByStream([
+      {'role': 'user', 'content': '读一读这篇'}
+    ]);
+
+    expect(text, '{"mood":"发闷","events":[]}');
+    expect(lastBody?['stream'], true);
+    // 流式下不再带 response_format，避免和 stream 一起被某些实现拒绝
+    expect(lastBody?.containsKey('response_format'), false);
+    client.dispose();
+  });
+
+  test('流式 JSON：围栏和前后废话都能剥掉', () async {
+    final client = LlmClient(
+      const LlmConfig(
+        baseUrl: 'https://api.test/v1',
+        apiKey: 'sk-test',
+        model: 'qwen3.8-27b',
+      ),
+      client: streamingClient([
+        '好的，这是结果：\n```json\n',
+        '{"mood":"轻快",',
+        '"events":["换了土"]}\n',
+        '```',
+      ]),
+    );
+
+    final json = await client.completeJson(
+      [
+        {'role': 'user', 'content': '读一读这篇'}
+      ],
+      streaming: true,
+    );
+
+    expect(json['mood'], '轻快');
+    expect(json['events'], ['换了土']);
+    client.dispose();
+  });
+
   test('流式：SSE 分片按顺序拼接，[DONE] 正确收尾', () async {
     final pieces = ['你', '好', '，今天', '也没做什么。'];
     final mock = MockClient.streaming((request, bodyStream) async {

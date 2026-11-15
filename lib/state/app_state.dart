@@ -267,8 +267,9 @@ class AppState extends ChangeNotifier {
       final result = await engine.reflect(
         current: persona,
         nickname: settings.nickname,
-        onProgress: (stage, done, total) {
-          reflectStage = total > 0 ? '$stage（$done/$total）' : stage;
+        onProgress: (stage, _, _) {
+          // 文案（含第几篇）由 engine 拼好，这里只负责通知界面刷新
+          reflectStage = stage;
           _notify();
         },
       );
