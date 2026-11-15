@@ -1,11 +1,11 @@
 {
-  "version": "1.0.4",
-  "version_code": 5,
+  "version": "1.0.5",
+  "version_code": 6,
   "urls": [
-    "https://gitee.com/frank-2312/growth_ring/releases/download/v1.0.4/growth_ring_v1.0.4.apk"
+    "https://gitee.com/frank-2312/growth_ring/releases/download/v1.0.5/app-release.apk"
   ],
-  "notes": "日记可以配图了：写完随手加几张，图只留在这台设备上。\n时间线的卡片会露出那天的前三张，点开能全屏看、能双指放大。\n删日记的时候图一起删掉，不会在手机里留下没人认领的照片。",
+  "notes": "「读一读」不会再一直卡着不动了：只有模型长时间不吐字才算失败。\n已经读过的日记不用重读，失败后再试只要几十秒。\n读的时候按钮上能看到读到第几篇、已经用了多久。",
   "min_version_code": 0,
-  "published_at": "2026-11-12",
-  "sha256": "83809d9964f2ff8acd0c3227a1c7efabcf56c753cafb4a569b2f9d65810e627e"
+  "published_at": "2026-11-15",
+  "sha256": "04ee46f8da0de00c6b0e5173b2d7e396f245025abc63854e40543d722bad8553"
 }
