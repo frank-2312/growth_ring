@@ -1,11 +1,11 @@
 {
-  "version": "1.0.7",
-  "version_code": 8,
+  "version": "1.0.8",
+  "version_code": 9,
   "urls": [
-    "https://gitee.com/frank-2312/growth_ring/releases/download/v1.0.7/app-release.apk"
+    "https://gitee.com/frank-2312/growth_ring/releases/download/v1.0.8/app-release.apk"
   ],
-  "notes": "导出 PDF 报内存不足的问题修好了：日记稍长一点就会把排版卡死，现在不会了。\n排出来的版面和以前一样。",
+  "notes": "导出 PDF 时现在会把日记里的配图一起排进去，图文完整留档。\n自动更新提醒也做了节制：普通版本一个月最多提醒一次，主版本更新会单独提醒。",
   "min_version_code": 0,
-  "published_at": "2026-11-15",
-  "sha256": "0581090205bc2c74d8ae3106cd75fea585c77850542935ef80c10ad8be4250f5"
+  "published_at": "2026-11-23",
+  "sha256": "962f385cff80b086996c9fd3327bb0d7986a5811250ece12f1e0e1f7cf911c7c"
 }
