@@ -41,6 +41,9 @@ class _HomeShellState extends State<HomeShell> {
     final check = await Updater.check();
     if (!mounted || !check.hasUpdate) return;
     final info = check.info!;
+    // 普通更新一个月最多主动提醒一次；主版本变更和强制更新不受节流。
+    if (!await Updater.shouldPromptFor(info)) return;
+    if (!mounted) return;
     final local = await Updater.localVersionCode();
     if (!mounted) return;
     await UpdatePrompt.show(
@@ -48,6 +51,8 @@ class _HomeShellState extends State<HomeShell> {
       info,
       mandatory: info.isMandatoryFor(local),
     );
+    // 弹过就重新计时，用户点「稍后」也算看过。
+    await Updater.markPrompted(info.version);
   }
 
   @override

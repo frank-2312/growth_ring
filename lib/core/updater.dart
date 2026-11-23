@@ -143,8 +143,70 @@ class Updater {
   /// 自动检查的间隔。手动检查不受限制。
   static const Duration autoCheckInterval = Duration(hours: 12);
 
+  /// 自动提醒的节流间隔：普通更新一个月最多主动打扰一次。
+  static const Duration autoPromptInterval = Duration(days: 30);
+
   static const _kLastCheck = 'update_last_check_at';
   static const _kCache = 'update_last_manifest';
+  static const _kLastPromptAt = 'update_last_prompt_at';
+  static const _kLastPromptMajor = 'update_last_prompt_major';
+
+  /// 取 `1.2.3` 里的主版本号 `1`。解析不出来返回 null，
+  /// 调用方遇到 null 会按普通更新处理——宁可节流，也别因为版本号写怪了就天天弹。
+  static int? majorOf(String version) {
+    final s = version.trim();
+    final dot = s.indexOf('.');
+    return int.tryParse(dot < 0 ? s : s.substring(0, dot));
+  }
+
+  /// 远程主版本号比本地大，才算「主版本号变更」。
+  static bool isMajorBump({required String remote, required String local}) {
+    final r = majorOf(remote);
+    final l = majorOf(local);
+    if (r == null || l == null) return false;
+    return r > l;
+  }
+
+  /// 自动检查时是否该弹窗。纯函数，把状态都作为参数传进来，方便单测。
+  ///
+  /// 优先级：强制更新 > 主版本变更 > 一个月节流。
+  /// 主版本变更也记了「上次提醒的大版本」，避免用户一直不更新时每周重复弹。
+  static bool shouldPrompt({
+    required bool mandatory,
+    required bool majorBump,
+    required int? remoteMajor,
+    required int lastPromptAt,
+    required int lastPromptMajor,
+    required int now,
+  }) {
+    if (mandatory) return true;
+    if (majorBump && remoteMajor != null && remoteMajor != lastPromptMajor) {
+      return true;
+    }
+    return now - lastPromptAt >= autoPromptInterval.inMilliseconds;
+  }
+
+  /// 带本地状态的完整判断。自动检查专用；手动检查不走节流，直接弹窗即可。
+  static Future<bool> shouldPromptFor(UpdateInfo info) async {
+    final p = await PackageInfo.fromPlatform();
+    final prefs = await SharedPreferences.getInstance();
+    return shouldPrompt(
+      mandatory: info.isMandatoryFor(int.tryParse(p.buildNumber) ?? 0),
+      majorBump: isMajorBump(remote: info.version, local: p.version),
+      remoteMajor: majorOf(info.version),
+      lastPromptAt: prefs.getInt(_kLastPromptAt) ?? 0,
+      lastPromptMajor: prefs.getInt(_kLastPromptMajor) ?? 0,
+      now: DateTime.now().millisecondsSinceEpoch,
+    );
+  }
+
+  /// 记一次提醒，重新计时。用户点「稍后」也算看过，不再连着弹。
+  static Future<void> markPrompted(String remoteVersion) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_kLastPromptAt, DateTime.now().millisecondsSinceEpoch);
+    final major = majorOf(remoteVersion);
+    if (major != null) await prefs.setInt(_kLastPromptMajor, major);
+  }
 
   static Future<int> localVersionCode() async {
     final p = await PackageInfo.fromPlatform();

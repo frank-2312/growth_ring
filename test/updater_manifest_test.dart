@@ -119,4 +119,134 @@ void main() {
       expect(soft.isMandatoryFor(1), isFalse);
     });
   });
+  group('主版本号解析', () {
+    test('从完整版本号取主版本号', () {
+      expect(Updater.majorOf('1.0.7'), 1);
+      expect(Updater.majorOf('2.13.4'), 2);
+      expect(Updater.majorOf('  3.0  '), 3);
+    });
+
+    test('没有点号或格式怪异时按整串/空处理', () {
+      expect(Updater.majorOf('12'), 12);
+      expect(Updater.majorOf('v2.0'), isNull); // 带前缀解析不出来
+      expect(Updater.majorOf(''), isNull);
+    });
+
+    test('只有远程主版本号更大才算变更', () {
+      expect(
+        Updater.isMajorBump(remote: '2.0.0', local: '1.9.9'),
+        isTrue,
+      );
+      expect(
+        Updater.isMajorBump(remote: '1.1.0', local: '1.0.7'),
+        isFalse,
+      );
+      expect(
+        Updater.isMajorBump(remote: '1.9.0', local: '2.0.0'),
+        isFalse,
+      );
+      // 任一边解析失败都按「不是主版本变更」处理，交给节流兜底
+      expect(
+        Updater.isMajorBump(remote: 'v2.0', local: '1.0.7'),
+        isFalse,
+      );
+    });
+  });
+
+  group('主动提醒节流 shouldPrompt', () {
+    final day = const Duration(days: 1).inMilliseconds;
+    const now = 100 * 365 * 24 * 60 * 60 * 1000; // 一个稳定的「当前时间」
+
+    bool decide({
+      required bool mandatory,
+      required bool majorBump,
+      int? remoteMajor,
+      int lastPromptAt = 0,
+      int lastPromptMajor = 0,
+    }) {
+      return Updater.shouldPrompt(
+        mandatory: mandatory,
+        majorBump: majorBump,
+        remoteMajor: remoteMajor,
+        lastPromptAt: lastPromptAt,
+        lastPromptMajor: lastPromptMajor,
+        now: now,
+      );
+    }
+
+    test('从第没提醒过 → 提醒', () {
+      expect(decide(mandatory: false, majorBump: false), isTrue);
+    });
+
+    test('普通更新：一个月内不重复提醒，满一个月才提醒', () {
+      expect(
+        decide(mandatory: false, majorBump: false, lastPromptAt: now - 29 * day),
+        isFalse,
+      );
+      expect(
+        decide(mandatory: false, majorBump: false, lastPromptAt: now - 30 * day),
+        isTrue,
+      );
+    });
+
+    test('主版本变更 → 无视节流立刻提醒', () {
+      expect(
+        decide(
+          mandatory: false,
+          majorBump: true,
+          remoteMajor: 2,
+          lastPromptAt: now - 1 * day, // 昨天刚提醒过普通更新
+        ),
+        isTrue,
+      );
+    });
+
+    test('同一主版本提醒过就不再重复弹，退回节流', () {
+      expect(
+        decide(
+          mandatory: false,
+          majorBump: true,
+          remoteMajor: 2,
+          lastPromptAt: now - 1 * day,
+          lastPromptMajor: 2,
+        ),
+        isFalse,
+      );
+      // 但满一个月后仍会再提醒一次
+      expect(
+        decide(
+          mandatory: false,
+          majorBump: true,
+          remoteMajor: 2,
+          lastPromptAt: now - 31 * day,
+          lastPromptMajor: 2,
+        ),
+        isTrue,
+      );
+    });
+
+    test('主版本升级到更大的数字 → 再次立刻提醒', () {
+      expect(
+        decide(
+          mandatory: false,
+          majorBump: true,
+          remoteMajor: 3,
+          lastPromptAt: now - 1 * day,
+          lastPromptMajor: 2,
+        ),
+        isTrue,
+      );
+    });
+
+    test('强制更新永远提醒，不受任何节流影响', () {
+      expect(
+        decide(
+          mandatory: true,
+          majorBump: false,
+          lastPromptAt: now - 1 * day,
+        ),
+        isTrue,
+      );
+    });
+  });
 }

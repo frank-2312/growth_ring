@@ -395,11 +395,13 @@ class _SettingsPageState extends State<SettingsPage> {
 
       final local = await Updater.localVersionCode();
       if (!mounted) return;
+      // 手动检查不受节流；弹过一次同样重新计时。
       await UpdatePrompt.show(
         context,
         info,
         mandatory: info.isMandatoryFor(local),
       );
+      await Updater.markPrompted(info.version);
     } catch (e) {
       if (!mounted) return;
       setState(() {
