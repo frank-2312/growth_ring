@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -147,8 +148,64 @@ void main() {
     expect(bytes.length, greaterThan(5000));
   });
 
-  test('没有日记时也能出一本空册子', () async {
-    final bytes = await PdfExporter.build(
+  // --- 配图 ---------------------------------------------------------------
+
+  test('日记配图会排进 PDF，读不出来的图跳过而不让导出失败', () async {
+    // 1×1 透明 PNG，够 pdf 包解码用；不引入额外依赖
+    final png = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ'
+      '/pLvAAAAAElFTkSuQmCC',
+    );
+    final dir = Directory.systemTemp.createTempSync('gr-pdf-photo-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final good = File('${dir.path}/a.png')..writeAsBytesSync(png);
+
+    final withPhoto = entries.first.copyWith(photos: ['a.png']);
+    final args = (
+      entries: [withPhoto],
+      persona: Persona.empty(),
+      insights: const <Insight>[],
+      nickname: '',
+      options: const ExportOptions(
+        includePersona: false,
+        includeInsights: false,
+      ),
+    );
+
+    final withBytes = await PdfExporter.build(
+      entries: args.entries,
+      persona: args.persona,
+      insights: args.insights,
+      nickname: args.nickname,
+      options: args.options,
+      fileFor: (_, _) => good,
+    );
+    final withoutBytes = await PdfExporter.build(
+      entries: [entries.first],
+      persona: args.persona,
+      insights: args.insights,
+      nickname: args.nickname,
+      options: args.options,
+      fileFor: (_, _) => good,
+    );
+    // 图片数据实打实进去了
+    expect(withBytes.length, greaterThan(withoutBytes.length));
+    expect(String.fromCharCodes(withBytes.take(5)), '%PDF-');
+
+    // 文件不存在 / 读取抛错时静默跳过，不连累整本导出
+    final broken = await PdfExporter.build(
+      entries: [withPhoto.copyWith(photos: ['missing.png', 'a.png'])],
+      persona: args.persona,
+      insights: args.insights,
+      nickname: args.nickname,
+      options: args.options,
+      fileFor: (_, name) =>
+          name == 'a.png' ? good : File('${dir.path}/missing.png'),
+    );
+    expect(String.fromCharCodes(broken.take(5)), '%PDF-');
+  });
+
+  test('没有日记时也能出一本空册子', () async {    final bytes = await PdfExporter.build(
       entries: const [],
       persona: Persona.empty(),
       insights: const [],

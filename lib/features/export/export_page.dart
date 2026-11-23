@@ -99,6 +99,7 @@ class _ExportPageState extends State<ExportPage> {
                 Expanded(
                   child: Text(
                     '会排成一本可以打印的小书：封面、按月的正文、'
+                    '日记里的配图、'
                     '${_options.includePersona ? '一份画像、' : ''}'
                     '${_options.includeInsights ? '一份洞察、' : ''}'
                     '以及一句后记。',
@@ -187,7 +188,7 @@ class _ExportPageState extends State<ExportPage> {
           const SizedBox(height: 12),
           Text(
             '预览页里可以「保存到手机」或直接用系统打印。'
-            'PDF 里以图片/文字形式包含了你的日记原文，分享前注意场合。',
+            'PDF 里包含了你的日记原文和配图，分享前注意场合。',
             style: TextStyle(fontSize: 10.5, height: 1.7, color: soft),
           ),
         ],

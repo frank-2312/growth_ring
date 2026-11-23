@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show rootBundle;
@@ -8,6 +9,7 @@ import '../core/fmt.dart';
 import '../data/models/diary_entry.dart';
 import '../data/models/insight.dart';
 import '../data/models/persona.dart';
+import '../services/photo_store.dart';
 
 /// 纸张尺寸。日记本用 A5 更像书，需要打印归档时用 A4。
 enum ExportPaper { a5, a4 }
@@ -18,6 +20,7 @@ class ExportOptions {
     this.includePersona = true,
     this.includeInsights = true,
     this.includeEcho = true,
+    this.includePhotos = true,
     this.onlyDateKeys,
   });
 
@@ -30,6 +33,9 @@ class ExportOptions {
   final bool includeInsights;
   final bool includeEcho;
 
+  /// 附上每篇日记的配图
+  final bool includePhotos;
+
   /// null 表示全部；否则只导出这些日期
   final Set<String>? onlyDateKeys;
 
@@ -38,6 +44,7 @@ class ExportOptions {
     bool? includePersona,
     bool? includeInsights,
     bool? includeEcho,
+    bool? includePhotos,
     Set<String>? onlyDateKeys,
   }) =>
       ExportOptions(
@@ -45,6 +52,7 @@ class ExportOptions {
         includePersona: includePersona ?? this.includePersona,
         includeInsights: includeInsights ?? this.includeInsights,
         includeEcho: includeEcho ?? this.includeEcho,
+        includePhotos: includePhotos ?? this.includePhotos,
         onlyDateKeys: onlyDateKeys ?? this.onlyDateKeys,
       );
 }
@@ -76,6 +84,9 @@ class PdfExporter {
     required List<Insight> insights,
     required String nickname,
     ExportOptions options = const ExportOptions(),
+
+    /// 测试时可替换成临时文件；正常走 PhotoStore 的应用目录
+    File Function(String dateKey, String name)? fileFor,
   }) async {
     final font = await _font();
     final format =
@@ -87,6 +98,13 @@ class PdfExporter {
         .where((e) => e.content.trim().isNotEmpty)
         .toList()
       ..sort((a, b) => a.dateKey.compareTo(b.dateKey));
+
+    // 配图在排版前一次性读进内存：pw.Image 需要 Uint8List，而且读取是异步的，
+    // 不能塞进同步的 build 回调里。单张读不出来（被系统清掉/格式不认识）就跳过，
+    // 不该因为一张图让整本导出失败。
+    final photos = options.includePhotos
+        ? await _loadPhotos(picked, fileFor ?? PhotoStore.fileOf)
+        : const <String, List<pw.ImageProvider>>{};
 
     final doc = pw.Document(
       title: '年轮 · 日记',
@@ -116,6 +134,7 @@ class PdfExporter {
         format: format,
         entries: picked,
         options: options,
+        photos: photos,
       );
     }
 
@@ -130,6 +149,28 @@ class PdfExporter {
     _addColophon(doc: doc, format: format);
 
     return doc.save();
+  }
+
+  static Future<Map<String, List<pw.ImageProvider>>> _loadPhotos(
+    List<DiaryEntry> entries,
+    File Function(String dateKey, String name) fileOf,
+  ) async {
+    final out = <String, List<pw.ImageProvider>>{};
+    for (final e in entries) {
+      if (e.photos.isEmpty) continue;
+      final images = <pw.ImageProvider>[];
+      for (final name in e.photos) {
+        try {
+          final file = fileOf(e.dateKey, name);
+          if (!await file.exists()) continue;
+          images.add(pw.MemoryImage(await file.readAsBytes()));
+        } catch (_) {
+          // 跳过坏图，不影响其余日记
+        }
+      }
+      if (images.isNotEmpty) out[e.dateKey] = images;
+    }
+    return out;
   }
 
   // --- 封面 ---------------------------------------------------------------
@@ -242,6 +283,7 @@ class PdfExporter {
     required PdfPageFormat format,
     required List<DiaryEntry> entries,
     required ExportOptions options,
+    required Map<String, List<pw.ImageProvider>> photos,
   }) {
     doc.addPage(
       pw.MultiPage(
@@ -281,7 +323,7 @@ class PdfExporter {
             }
 
             widgets.add(pw.SizedBox(height: 20));
-            widgets.add(_entryBlock(e, options));
+            widgets.add(_entryBlock(e, options, photos[e.dateKey] ?? const []));
           }
           return widgets;
         },
@@ -305,7 +347,11 @@ class PdfExporter {
         ],
       );
 
-  static pw.Widget _entryBlock(DiaryEntry e, ExportOptions options) {
+  static pw.Widget _entryBlock(
+    DiaryEntry e,
+    ExportOptions options, [
+    List<pw.ImageProvider> photos = const [],
+  ]) {
     final meta = <String>[
       Fmt.monthDay(e.date),
       Fmt.weekday(e.date),
@@ -335,6 +381,17 @@ class PdfExporter {
         ),
         pw.SizedBox(height: 8),
         ..._flowText(e.content),
+        if (photos.isNotEmpty) ...[
+          pw.SizedBox(height: 12),
+          pw.Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final image in photos)
+                pw.Image(image, width: 150, fit: pw.BoxFit.fitWidth),
+            ],
+          ),
+        ],
         if (options.includeEcho && (e.echo?.isNotEmpty ?? false)) ...[
           pw.SizedBox(height: 10),
           pw.Container(
