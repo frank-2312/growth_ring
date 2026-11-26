@@ -1,0 +1,46 @@
+{
+  "output": "growth-ring-promo.mp4",
+  "brand": {
+    "name": "年轮",
+    "slogan": "一本会越来越懂你的日记本",
+    "packageName": "年轮 · growth_ring"
+  },
+  "palette": {},
+  "content": {
+    "hook": {
+      "eyebrow": "一本会越来越懂你的日记本",
+      "title": ["有些话，", "写下来才算数。"],
+      "footnote": "数据只留在你的设备上"
+    },
+    "write": {
+      "label": "01 / 写",
+      "heading": "一天一篇，不打扰。",
+      "sampleDate": "11月26日 · 周三",
+      "sampleText": "今天走在路上，突然想起很久以前的事。\n没什么特别的原因，就是想记下来。",
+      "autoSave": "已自动保存"
+    },
+    "understand": {
+      "label": "02 / 懂",
+      "heading": "它读你写下的每一篇，",
+      "heading2": "形成一个可以被推翻的假设。",
+      "personaFields": [
+        { "key": "此刻的你", "value": "安静，但心里有很多在转" },
+        { "key": "反复出现", "value": "「想独立」与「怕被落下」" },
+        { "key": "没点明的", "value": "你写了很多次，却没说破的事" },
+        { "key": "还没弄懂", "value": "一个问题，留着慢慢看" }
+      ],
+      "evidence": "每一条判断，都必须有你的原文作证据"
+    },
+    "exportScene": {
+      "label": "03 / 导出",
+      "heading": "把日子，排成一本可以打印的书。",
+      "bookTitle": "这一刻的你",
+      "bookSub": "年轮 · 2026"
+    },
+    "outro": {
+      "privacyLines": ["没有账号，没有云同步。", "日记只存在你的设备上。"],
+      "cta": "年轮",
+      "ctaSub": "一本会越来越懂你的日记本"
+    }
+  }
+}

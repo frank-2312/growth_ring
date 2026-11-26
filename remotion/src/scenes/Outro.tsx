@@ -1,19 +1,21 @@
 import React from 'react';
 import { AbsoluteFill, interpolate, useCurrentFrame } from 'remotion';
-import { content } from '../content';
 import { FONT_FAMILY } from '../fonts';
-import { theme } from '../theme';
+import { sec } from '../theme';
+import { sceneDurationSec } from '../timeline';
+import { useConfig } from '../config';
 import { fadeIn, riseIn, sceneOpacity } from '../anim';
 import { RingMark } from '../components/RingMark';
 import { Grain } from '../components/Grain';
 
-const DURATION = 270;
+const DURATION = sec(sceneDurationSec.outro);
 
 export const Outro: React.FC = () => {
   const frame = useCurrentFrame();
+  const { content, colors: theme, brand } = useConfig();
   const c = content.outro;
-  const opacity = sceneOpacity(frame, 0, DURATION, 26);
-  const ringScale = interpolate(frame, [0, 200], [0.7, 1.15], {
+  const opacity = sceneOpacity(frame, 0, DURATION, sec(0.87));
+  const ringScale = interpolate(frame, [0, sec(6.67)], [0.7, 1.15], {
     extrapolateRight: 'clamp',
   });
 
@@ -50,7 +52,7 @@ export const Outro: React.FC = () => {
               color: i === 0 ? theme.nightInkSoft : theme.nightMoss,
               fontSize: i === 0 ? 40 : 44,
               lineHeight: 1.7,
-              ...riseIn(frame, 10 + i * 16, 30),
+              ...riseIn(frame, sec(0.33) + i * sec(0.53), 30),
             }}
           >
             {line}
@@ -73,11 +75,11 @@ export const Outro: React.FC = () => {
             fontSize: 150,
             fontWeight: 600,
             letterSpacing: 20,
-            opacity: fadeIn(frame, 90, 30),
-            transform: `scale(${0.9 + fadeIn(frame, 90, 30) * 0.1})`,
+            opacity: fadeIn(frame, sec(3), sec(1)),
+            transform: `scale(${0.9 + fadeIn(frame, sec(3), sec(1)) * 0.1})`,
           }}
         >
-          {c.cta}
+          {brand.name}
         </div>
         <div
           style={{
@@ -85,10 +87,10 @@ export const Outro: React.FC = () => {
             color: theme.nightAmber,
             fontSize: 34,
             letterSpacing: 4,
-            opacity: fadeIn(frame, 130, 30),
+            opacity: fadeIn(frame, sec(4.33), sec(1)),
           }}
         >
-          {c.ctaSub}
+          {brand.slogan}
         </div>
       </div>
 
@@ -98,7 +100,7 @@ export const Outro: React.FC = () => {
           position: 'absolute',
           inset: 0,
           background: '#000',
-          opacity: interpolate(frame, [235, DURATION], [0, 1], {
+          opacity: interpolate(frame, [sec(7.83), DURATION], [0, 1], {
             extrapolateLeft: 'clamp',
             extrapolateRight: 'clamp',
           }),

@@ -1,6 +1,6 @@
 import React from 'react';
 import { interpolate, useCurrentFrame } from 'remotion';
-import { theme } from '../theme';
+import { fps, sec, theme } from '../theme';
 
 type RingMarkProps = {
   size?: number;
@@ -25,10 +25,10 @@ export const RingMark: React.FC<RingMarkProps> = ({
   breathe = 0.03,
 }) => {
   const frame = useCurrentFrame();
-  const rotation = interpolate(frame, [0, 450], [0, rotate], {
+  const rotation = interpolate(frame, [0, sec(15)], [0, rotate], {
     extrapolateRight: 'clamp',
   });
-  const scale = 1 + breathe * Math.sin(frame / 42);
+  const scale = 1 + breathe * Math.sin(frame / (fps * 1.4));
 
   // 生成 16 圈不规则的"年轮"，每圈半径、离心、扁率都略有不同
   const rings = Array.from({ length: 16 }, (_, i) => {

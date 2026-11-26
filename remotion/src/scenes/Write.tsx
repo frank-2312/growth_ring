@@ -1,26 +1,31 @@
 import React from 'react';
 import { AbsoluteFill, interpolate, useCurrentFrame } from 'remotion';
-import { content } from '../content';
 import { FONT_FAMILY } from '../fonts';
-import { theme } from '../theme';
+import { fps, sec } from '../theme';
+import { sceneDurationSec } from '../timeline';
+import { useConfig } from '../config';
 import { fadeIn, popIn, riseIn, sceneOpacity } from '../anim';
 import { Grain } from '../components/Grain';
 
-const DURATION = 270;
-const SAMPLE_LINES = content.write.sampleText.split('\n');
-const CHARS_PER_FRAME = 0.55;
+const DURATION = sec(sceneDurationSec.write);
+const CHARS_PER_SEC = 0.55 * 30; // 保持原打字手感：每秒约 16.5 字，与帧率无关
 
 export const Write: React.FC = () => {
   const frame = useCurrentFrame();
+  const { content, colors: theme } = useConfig();
   const c = content.write;
-  const opacity = sceneOpacity(frame, 0, DURATION, 24);
+  const opacity = sceneOpacity(frame, 0, DURATION, sec(0.8));
 
-  // 打字机效果：按帧推进的可见字数
+  // 打字机效果：按秒推进的可见字数，改帧率不影响打字速度
+  const SAMPLE_LINES = c.sampleText.split('\n');
   const totalChars = SAMPLE_LINES.join('').length;
   const visibleChars = Math.floor(
-    interpolate(frame, [40, 40 + totalChars / CHARS_PER_FRAME], [0, totalChars], {
-      extrapolateRight: 'clamp',
-    }),
+    interpolate(
+      frame,
+      [sec(1.33), sec(1.33) + totalChars / CHARS_PER_SEC],
+      [0, totalChars],
+      { extrapolateRight: 'clamp' },
+    ),
   );
 
   let consumed = 0;
@@ -31,7 +36,7 @@ export const Write: React.FC = () => {
     return { text: line.slice(0, n), done: n === line.length, key: i };
   });
 
-  const saveBadge = popIn(frame, 30, 175);
+  const saveBadge = popIn(frame, fps, sec(5.83));
 
   return (
     <AbsoluteFill style={{ background: theme.paperBg, fontFamily: FONT_FAMILY, opacity }}>
@@ -44,7 +49,7 @@ export const Write: React.FC = () => {
             color: theme.paperAmber,
             fontSize: 30,
             letterSpacing: 4,
-            ...riseIn(frame, 4, 20),
+            ...riseIn(frame, sec(0.13), 20),
           }}
         >
           {c.label}
@@ -56,7 +61,7 @@ export const Write: React.FC = () => {
             fontSize: 62,
             fontWeight: 600,
             letterSpacing: 2,
-            ...riseIn(frame, 18, 40),
+            ...riseIn(frame, sec(0.6), 40),
           }}
         >
           {c.heading}
@@ -77,7 +82,7 @@ export const Write: React.FC = () => {
           boxShadow: '0 24px 80px rgba(42, 38, 34, 0.10)',
           padding: '70px 64px',
           boxSizing: 'border-box',
-          ...riseIn(frame, 30, 60),
+          ...riseIn(frame, sec(1), 60),
         }}
       >
         <div style={{ color: theme.paperInkSoft, fontSize: 30, letterSpacing: 2 }}>
@@ -90,7 +95,7 @@ export const Write: React.FC = () => {
             <div key={l.key} style={{ minHeight: 84 }}>
               {l.text}
               {!l.done && l.text.length > 0 && (
-                <span style={{ opacity: frame % 30 < 15 ? 1 : 0 }}>|</span>
+                <span style={{ opacity: frame % sec(1) < sec(0.5) ? 1 : 0 }}>|</span>
               )}
             </div>
           ))}
@@ -107,7 +112,7 @@ export const Write: React.FC = () => {
             gap: 12,
             color: theme.paperMoss,
             fontSize: 26,
-            opacity: saveBadge * fadeIn(frame, 175, 12),
+            opacity: saveBadge * fadeIn(frame, sec(5.83), sec(0.4)),
             transform: `translateY(${(1 - saveBadge) * 16}px)`,
           }}
         >

@@ -1,0 +1,18 @@
+{
+  "output": "growth-ring-privacy.mp4",
+  "_note": "隐私卖点版：只覆盖想改的文案字段，其余继承 default.json",
+  "brand": {
+    "slogan": "一本只属于你的日记本"
+  },
+  "content": {
+    "hook": {
+      "eyebrow": "你的日记，只属于你",
+      "title": ["写下的每一句，", "都留在你自己的设备上。"],
+      "footnote": "没有账号 · 没有云同步 · 没有第三方"
+    },
+    "outro": {
+      "privacyLines": ["不上传，不备份，不打扰。", "你的字，只写给你自己看。"],
+      "ctaSub": "一本只属于你的日记本"
+    }
+  }
+}

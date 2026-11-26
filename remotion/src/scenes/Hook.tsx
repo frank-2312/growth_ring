@@ -1,19 +1,21 @@
 import React from 'react';
 import { AbsoluteFill, interpolate, useCurrentFrame } from 'remotion';
-import { content } from '../content';
 import { FONT_FAMILY } from '../fonts';
-import { theme } from '../theme';
+import { sec } from '../theme';
+import { sceneDurationSec } from '../timeline';
+import { useConfig } from '../config';
 import { fadeIn, riseIn, sceneOpacity } from '../anim';
 import { RingMark } from '../components/RingMark';
 import { Grain } from '../components/Grain';
 
-const DURATION = 210;
+const DURATION = sec(sceneDurationSec.hook);
 
 export const Hook: React.FC = () => {
   const frame = useCurrentFrame();
+  const { content, colors: theme, brand } = useConfig();
   const c = content.hook;
-  const opacity = sceneOpacity(frame, 0, DURATION, 24);
-  const ringScale = interpolate(frame, [0, 200], [0.86, 1.12], {
+  const opacity = sceneOpacity(frame, 0, DURATION, sec(0.8));
+  const ringScale = interpolate(frame, [0, sec(6.67)], [0.86, 1.12], {
     extrapolateRight: 'clamp',
   });
 
@@ -40,7 +42,7 @@ export const Hook: React.FC = () => {
           top: 300,
           width: '100%',
           textAlign: 'center',
-          ...riseIn(frame, 10, 24),
+          ...riseIn(frame, sec(0.33), 24),
         }}
       >
         <span
@@ -72,7 +74,7 @@ export const Hook: React.FC = () => {
               fontWeight: 600,
               lineHeight: 1.35,
               letterSpacing: 4,
-              ...riseIn(frame, 46 + i * 16, 46),
+              ...riseIn(frame, sec(1.53) + i * sec(0.53), 46),
             }}
           >
             {line}
@@ -87,11 +89,11 @@ export const Hook: React.FC = () => {
           bottom: 220,
           width: '100%',
           textAlign: 'center',
-          opacity: fadeIn(frame, 120, 30),
+          opacity: fadeIn(frame, sec(4), sec(1)),
         }}
       >
         <div style={{ color: theme.nightInkSoft, fontSize: 34, letterSpacing: 3 }}>
-          {c.sub}
+          {brand.packageName}
         </div>
         <div
           style={{

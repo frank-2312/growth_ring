@@ -1,18 +1,20 @@
 import React from 'react';
 import { AbsoluteFill, useCurrentFrame } from 'remotion';
-import { content } from '../content';
 import { FONT_FAMILY } from '../fonts';
-import { theme } from '../theme';
+import { fps, sec, theme as defaultTheme } from '../theme';
+import { sceneDurationSec } from '../timeline';
+import { useConfig } from '../config';
 import { fadeIn, popIn, riseIn, sceneOpacity } from '../anim';
 import { Grain } from '../components/Grain';
 
-const DURATION = 345;
-const FIELD_STEP = 46; // 每个字段间隔帧数
+const DURATION = sec(sceneDurationSec.understand);
+const FIELD_STEP = sec(1.53); // 每个字段间隔（秒）
 
 export const Understand: React.FC = () => {
   const frame = useCurrentFrame();
+  const { content, colors: theme } = useConfig();
   const c = content.understand;
-  const opacity = sceneOpacity(frame, 0, DURATION, 24);
+  const opacity = sceneOpacity(frame, 0, DURATION, sec(0.8));
 
   return (
     <AbsoluteFill style={{ background: theme.nightBg, fontFamily: FONT_FAMILY, opacity }}>
@@ -31,7 +33,7 @@ export const Understand: React.FC = () => {
             color: theme.nightAmber,
             fontSize: 30,
             letterSpacing: 4,
-            ...riseIn(frame, 2, 20),
+            ...riseIn(frame, sec(0.07), 20),
           }}
         >
           {c.label}
@@ -44,7 +46,7 @@ export const Understand: React.FC = () => {
             fontWeight: 600,
             lineHeight: 1.45,
             letterSpacing: 1,
-            ...riseIn(frame, 14, 40),
+            ...riseIn(frame, sec(0.47), 40),
           }}
         >
           {c.heading}
@@ -56,9 +58,9 @@ export const Understand: React.FC = () => {
       {/* 画像字段卡片，逐个浮现 */}
       <div style={{ position: 'absolute', top: 620, left: 72, right: 72 }}>
         {c.personaFields.map((field, i) => {
-          const start = 70 + i * FIELD_STEP;
-          const p = popIn(frame, 30, start, { damping: 30 });
-          const appear = fadeIn(frame, start, 14);
+          const start = sec(2.33) + i * FIELD_STEP;
+          const p = popIn(frame, fps, start, { damping: 30 });
+          const appear = fadeIn(frame, start, sec(0.47));
           return (
             <div
               key={field.key}
@@ -100,7 +102,7 @@ export const Understand: React.FC = () => {
           color: theme.nightInkSoft,
           fontSize: 27,
           letterSpacing: 1,
-          opacity: fadeIn(frame, 250, 30),
+          opacity: fadeIn(frame, sec(8.33), sec(1)),
         }}
       >
         {c.evidence}
@@ -112,6 +114,7 @@ export const Understand: React.FC = () => {
 // 一个小号的静态年轮，避免重复引入 useCurrentFrame 造成动画叠加
 const RingSoft: React.FC = () => {
   const frame = useCurrentFrame();
+  const { colors: theme } = useConfig();
   const rings = Array.from({ length: 14 }, (_, i) => {
     const t = i / 13;
     const r = 30 + t * 230;

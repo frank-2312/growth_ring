@@ -22,7 +22,14 @@ export const theme = {
   paperMoss: '#6B8464',
 } as const;
 
-export const fps = 30;
+export const fps = 24;
 export const width = 1080;
 export const height = 1920;
-export const durationInFrames = 1350; // 45 秒
+
+/**
+ * 秒 → 帧。所有动画时点都用秒表达，改 fps 时自动换算，
+ * 不用去每个场景里数字数。
+ */
+export const sec = (seconds: number) => Math.round(seconds * fps);
+
+export const durationInFrames = sec(45); // 45 秒

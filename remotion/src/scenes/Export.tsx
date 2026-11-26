@@ -1,27 +1,29 @@
 import React from 'react';
 import { AbsoluteFill, interpolate, useCurrentFrame } from 'remotion';
-import { content } from '../content';
 import { FONT_FAMILY } from '../fonts';
-import { theme } from '../theme';
+import { fps, sec } from '../theme';
+import { sceneDurationSec } from '../timeline';
+import { useConfig } from '../config';
 import { fadeIn, popIn, riseIn, sceneOpacity } from '../anim';
 import { Grain } from '../components/Grain';
 
-const DURATION = 255;
+const DURATION = sec(sceneDurationSec.export);
 const BOOK_W = 620;
 const BOOK_H = 860;
 
 export const Export: React.FC = () => {
   const frame = useCurrentFrame();
+  const { content, colors: theme } = useConfig();
   const c = content.exportScene;
-  const opacity = sceneOpacity(frame, 0, DURATION, 24);
+  const opacity = sceneOpacity(frame, 0, DURATION, sec(0.8));
 
   // 封面绕左边缘翻开（rotateY 到 -160°），露出内页文字；
   // backfaceVisibility:hidden 让封面翻过 90° 后自动隐藏。
-  const coverRotate = interpolate(frame, [50, 118], [0, -160], {
+  const coverRotate = interpolate(frame, [sec(1.67), sec(3.93)], [0, -160], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
-  const bookPop = popIn(frame, 30, 40, { damping: 26 });
+  const bookPop = popIn(frame, fps, sec(1.33), { damping: 26 });
 
   return (
     <AbsoluteFill style={{ background: theme.paperSurfaceHi, fontFamily: FONT_FAMILY, opacity }}>
@@ -34,7 +36,7 @@ export const Export: React.FC = () => {
             color: theme.paperAmber,
             fontSize: 30,
             letterSpacing: 4,
-            ...riseIn(frame, 2, 20),
+            ...riseIn(frame, sec(0.07), 20),
           }}
         >
           {c.label}
@@ -46,7 +48,7 @@ export const Export: React.FC = () => {
             fontSize: 56,
             fontWeight: 600,
             lineHeight: 1.45,
-            ...riseIn(frame, 14, 40),
+            ...riseIn(frame, sec(0.47), 40),
           }}
         >
           {c.heading}
@@ -62,7 +64,7 @@ export const Export: React.FC = () => {
           marginLeft: -BOOK_W / 2,
           perspective: 1600,
           transform: `scale(${0.92 + bookPop * 0.08})`,
-          opacity: fadeIn(frame, 40, 16),
+          opacity: fadeIn(frame, sec(1.33), sec(0.53)),
         }}
       >
         <div
@@ -98,7 +100,7 @@ export const Export: React.FC = () => {
                     color: theme.paperInk,
                     fontSize: 32,
                     lineHeight: 2,
-                    opacity: fadeIn(frame, 120 + i * 20, 16),
+                    opacity: fadeIn(frame, sec(4) + i * sec(0.67), sec(0.53)),
                   }}
                 >
                   {line}
@@ -140,22 +142,25 @@ export const Export: React.FC = () => {
   );
 };
 
-const RingGlyph: React.FC = () => (
-  <svg viewBox="0 0 300 300" width={240} height={240}>
-    {Array.from({ length: 10 }, (_, i) => {
-      const r = 24 + (i / 9) * 120;
-      return (
-        <circle
-          key={i}
-          cx="150"
-          cy="150"
-          r={r}
-          fill="none"
-          stroke={theme.nightAmber}
-          strokeWidth="2"
-          strokeOpacity={0.3 + (i / 9) * 0.6}
-        />
-      );
-    })}
-  </svg>
-);
+const RingGlyph: React.FC = () => {
+  const { colors: theme } = useConfig();
+  return (
+    <svg viewBox="0 0 300 300" width={240} height={240}>
+      {Array.from({ length: 10 }, (_, i) => {
+        const r = 24 + (i / 9) * 120;
+        return (
+          <circle
+            key={i}
+            cx="150"
+            cy="150"
+            r={r}
+            fill="none"
+            stroke={theme.nightAmber}
+            strokeWidth="2"
+            strokeOpacity={0.3 + (i / 9) * 0.6}
+          />
+        );
+      })}
+    </svg>
+  );
+};
